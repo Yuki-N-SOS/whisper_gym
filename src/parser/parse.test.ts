@@ -156,3 +156,33 @@ describe("parse: rawText の保持", () => {
     expect(parse(raw, dict).rawText).toBe(raw);
   });
 });
+
+describe("parse: 数字を含む種目名(利用者が追加した種目)", () => {
+  const custom: DictionaryEntry[] = [
+    ...dict,
+    { name: "三頭プレスダウン", aliases: [] },
+    { name: "45度レッグプレス", aliases: [] }
+  ];
+
+  it("漢数字を含む種目名をそのまま言えば完全一致になる", () => {
+    const r = parse("三頭プレスダウン 20キロ 10回", custom);
+    expect(r.exerciseName).toBe("三頭プレスダウン");
+    expect(r.weightKg).toBe(20);
+    expect(r.reps).toBe(10);
+    expect(r.confidence).toBe("exact");
+  });
+
+  it("算用数字を含む種目名も完全一致になる", () => {
+    const r = parse("45度レッグプレス 100キロ 8回", custom);
+    expect(r.exerciseName).toBe("45度レッグプレス");
+    expect(r.weightKg).toBe(100);
+    expect(r.reps).toBe(8);
+    expect(r.confidence).toBe("exact");
+  });
+
+  it("数字なしの既存種目はこれまでどおり", () => {
+    const r = parse("プレスダウン 20キロ 10回", custom);
+    expect(r.exerciseName).toBe("プレスダウン");
+    expect(r.confidence).toBe("exact");
+  });
+});
