@@ -42,6 +42,15 @@ function levenshtein(a: string, b: string): number {
   return prev[n];
 }
 
+/**
+ * 辞書側の比較キー。発話側の候補は数字を落としてから突き合わせるため、
+ * 辞書の種目名・別名も同じ形にそろえる(「三頭プレスダウン」は normalize で
+ * 「3頭プレスダウン」になり、発話側だけ数字が消えて完全一致しなくなっていた)。
+ */
+function dictionaryKey(term: string): string {
+  return normalize(term).replace(/[\d.]/g, "");
+}
+
 interface Match {
   name: string;
   confidence: Confidence;
@@ -62,12 +71,12 @@ function matchExercise(candidate: string, dictionary: DictionaryEntry[]): Match 
   if (candidate.length === 0) return noMatch();
 
   for (const entry of dictionary) {
-    if (normalize(entry.name) === candidate) {
+    if (dictionaryKey(entry.name) === candidate) {
       return { name: entry.name, confidence: "exact", candidates: [] };
     }
   }
   for (const entry of dictionary) {
-    if (entry.aliases.some((a) => normalize(a) === candidate)) {
+    if (entry.aliases.some((a) => dictionaryKey(a) === candidate)) {
       return { name: entry.name, confidence: "alias", candidates: [] };
     }
   }
@@ -75,7 +84,7 @@ function matchExercise(candidate: string, dictionary: DictionaryEntry[]): Match 
   if (candidate.length >= 3) {
     const hits: string[] = [];
     for (const entry of dictionary) {
-      const terms = [entry.name, ...entry.aliases].map(normalize).filter((t) => t.length >= 3);
+      const terms = [entry.name, ...entry.aliases].map(dictionaryKey).filter((t) => t.length >= 3);
       if (terms.some((t) => candidate.includes(t) || t.includes(candidate))) {
         hits.push(entry.name);
       }
@@ -90,7 +99,7 @@ function matchExercise(candidate: string, dictionary: DictionaryEntry[]): Match 
   for (const entry of dictionary) {
     let entryDist = Infinity;
     for (const term of [entry.name, ...entry.aliases]) {
-      entryDist = Math.min(entryDist, levenshtein(candidate, normalize(term)));
+      entryDist = Math.min(entryDist, levenshtein(candidate, dictionaryKey(term)));
     }
     if (entryDist < bestDist) {
       bestDist = entryDist;
