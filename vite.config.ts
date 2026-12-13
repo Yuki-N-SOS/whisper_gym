@@ -1,14 +1,29 @@
 /// <reference types="vitest/config" />
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
-import uiCalibrator from "ui-calibrator/vite";
 import { VitePWA } from "vite-plugin-pwa";
 
-export default defineConfig({
+// ui-calibrator は作者の PC にだけある開発用ツール(C:/dev/ui-calibrator)。
+// package.json に file:C:/ で書くと GitHub Actions の npm ci が失敗するため依存からは外し、
+// 開発サーバー(npm run dev)のときだけ、入っていれば読み込む。
+// 手元で使うとき: npm install --no-save C:/dev/ui-calibrator
+async function loadUiCalibrator(command: string) {
+  if (command !== "serve") return [];
+  try {
+    // 変数経由にして、未インストール時に型チェック(tsc)とバンドルが失敗しないようにする
+    const name = "ui-calibrator/vite";
+    const mod = await import(/* @vite-ignore */ name);
+    return [mod.default()];
+  } catch {
+    return [];
+  }
+}
+
+export default defineConfig(async ({ command }) => ({
   // GitHub Pages(サブパス配信)でも動くよう相対パスにする
   base: "./",
   plugins: [
-    uiCalibrator(),
+    ...(await loadUiCalibrator(command)),
     react(),
     VitePWA({
       registerType: "autoUpdate",
@@ -44,4 +59,4 @@ export default defineConfig({
   test: {
     environment: "node"
   }
-});
+}));
