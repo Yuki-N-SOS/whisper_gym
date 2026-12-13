@@ -4,6 +4,7 @@
 import Dexie from "dexie";
 import { EXERCISE_SEED } from "../parser/exercises";
 import type { DictionaryEntry } from "../parser/parse";
+import { BACKUP_VERSION, type BackupBundle } from "./backup";
 import { db, type Exercise, type ExerciseAlias, type WorkoutSet } from "./db";
 
 /**
@@ -141,20 +142,7 @@ export async function lastSetOfExercise(exerciseId: number): Promise<WorkoutSet 
     .last();
 }
 
-/**
- * バックアップ用の全データ束(F8)。id をそのまま含めて出力し、
- * インポート時に同じ id で復元することで sets → exercises の参照を保つ。
- */
-export interface BackupBundle {
-  app: "whisper_gym";
-  version: number;
-  exportedAt: string;
-  exercises: Exercise[];
-  aliases: ExerciseAlias[];
-  sets: WorkoutSet[];
-}
-
-const BACKUP_VERSION = 1;
+export { BACKUP_VERSION, isBackupBundle, isNewerBackup, type BackupBundle } from "./backup";
 
 /** 全データを1つの束にまとめて返す(JSON エクスポート用) */
 export async function exportBundle(): Promise<BackupBundle> {
@@ -164,19 +152,6 @@ export async function exportBundle(): Promise<BackupBundle> {
     db.sets.toArray()
   ]);
   return { app: "whisper_gym", version: BACKUP_VERSION, exportedAt: new Date().toISOString(), exercises, aliases, sets };
-}
-
-/** unknown を BackupBundle として検証する(壊れたファイル・別アプリの JSON を弾く) */
-export function isBackupBundle(value: unknown): value is BackupBundle {
-  if (typeof value !== "object" || value === null) return false;
-  const v = value as Record<string, unknown>;
-  return (
-    v.app === "whisper_gym" &&
-    typeof v.version === "number" &&
-    Array.isArray(v.exercises) &&
-    Array.isArray(v.aliases) &&
-    Array.isArray(v.sets)
-  );
 }
 
 /**

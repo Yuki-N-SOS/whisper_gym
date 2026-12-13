@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
-import { exportBundle, importBundle, isBackupBundle, listExercises } from "../db/queries";
-import type { WorkoutSet } from "../db/db";
+import { exportBundle, importBundle, isBackupBundle, isNewerBackup, listExercises } from "../db/queries";
 import { loadModelConfig } from "../speech/modelConfig";
+import { buildCsv } from "../util/csv";
 import { markExported } from "../util/reminders";
 
 /** ブラウザでファイルを1つダウンロードさせる(ユーザー自身のデータの書き出し) */
@@ -20,27 +20,6 @@ function stamp(): string {
   const d = new Date();
   const p = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`;
-}
-
-/** CSV の1セルをエスケープ(カンマ・引用符・改行を含む値を安全にする) */
-function csvCell(value: string): string {
-  return /[",\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
-}
-
-function buildCsv(sets: WorkoutSet[], nameById: Map<number, string>): string {
-  const header = ["日付時刻", "種目", "重量kg", "回数", "原文"];
-  const rows = sets.map((s) =>
-    [
-      s.performedAt,
-      nameById.get(s.exerciseId) ?? "?",
-      s.weightKg !== null ? String(s.weightKg) : "",
-      String(s.reps),
-      s.rawText ?? ""
-    ]
-      .map(csvCell)
-      .join(",")
-  );
-  return [header.join(","), ...rows].join("\r\n");
 }
 
 export function SettingsScreen() {
@@ -81,6 +60,10 @@ export function SettingsScreen() {
     setMessage(null);
     try {
       const parsed: unknown = JSON.parse(await file.text());
+      if (isNewerBackup(parsed)) {
+        setError("新しい版の Whisper Gym で書き出したバックアップです。アプリを更新してから復元してください");
+        return;
+      }
       if (!isBackupBundle(parsed)) {
         setError("このファイルは Whisper Gym のバックアップではないようです");
         return;
